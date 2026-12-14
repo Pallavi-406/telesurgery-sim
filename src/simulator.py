@@ -192,3 +192,45 @@ def run_simulation(
     }
 
     return df, summary, events
+
+def run_monte_carlo_sweep(
+    congestion_load: float = 0.75,
+    failover_enabled: bool = True,
+    trials_per_point: int = 5,
+    duration_sec: float = 3.0,
+    base_seed: int = 100,
+) -> pd.DataFrame:
+    """Compare 5G URLLC Slicing ON vs. OFF from 50 km to 2000 km across multiple seeds."""
+    distances = [50, 250, 500, 750, 1000, 1250, 1500, 1750, 2000]
+    thresholds = SafetyThresholds()
+    rows: list[dict[str, Any]] = []
+
+    for slicing in (True, False):
+        mode_label = "5G URLLC Slice (ON)" if slicing else "Standard 5G (OFF)"
+        for dist in distances:
+            safe_vals, rtt_vals, halt_vals = [], [], []
+            for t in range(trials_per_point):
+                cfg = SimulationConfig(
+                    distance_km=float(dist),
+                    congestion_load=congestion_load,
+                    slicing_enabled=slicing,
+                    failover_enabled=failover_enabled,
+                    duration_sec=duration_sec,
+                    seed=base_seed + t,
+                )
+                _, summary, _ = run_simulation(cfg, thresholds)
+                safe_vals.append(summary["safe_pct"])
+                rtt_vals.append(summary["mean_rtt_ms"])
+                halt_vals.append(summary["emergency_halts"])
+
+            rows.append(
+                {
+                    "distance_km": dist,
+                    "mode": mode_label,
+                    "mean_safe_pct": float(np.mean(safe_vals)),
+                    "mean_rtt_ms": float(np.mean(rtt_vals)),
+                    "avg_halts": float(np.mean(halt_vals)),
+                }
+            )
+
+    return pd.DataFrame(rows)

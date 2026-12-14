@@ -3,7 +3,7 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 from src.config import SafetyThresholds, SimulationConfig
-from src.simulator import run_simulation
+from src.simulator import run_monte_carlo_sweep, run_simulation
 
 st.set_page_config(
     page_title="5G Mission Control — Tele-Surgery Simulator",
@@ -82,6 +82,15 @@ def cached_run(
         seed=seed,
     )
     return run_simulation(cfg, SafetyThresholds())
+
+
+@st.cache_data(show_spinner=False)
+def cached_monte_carlo(congestion: float, failover: bool, trials: int):
+    return run_monte_carlo_sweep(
+        congestion_load=congestion,
+        failover_enabled=failover,
+        trials_per_point=trials,
+    )
 
 
 def make_gauge(title: str, value: float, subtitle: str) -> go.Figure:
@@ -365,3 +374,83 @@ with dl_col:
     )
 
 st.markdown(render_event_log(events), unsafe_allow_html=True)
+
+st.divider()
+st.subheader("Monte Carlo Distance Sweep (50 km – 2000 km)")
+st.caption("Statistical comparison of 5G URLLC Network Slicing ON vs. OFF across multiple random seeds.")
+
+mc_col1, mc_col2, mc_col3 = st.columns([2, 1.5, 1])
+with mc_col1:
+    mc_congestion = st.slider("Sweep Congestion Load", 0.30, 0.95, 0.80, step=0.05)
+with mc_col2:
+    mc_trials = st.selectbox("Trials per Distance", [3, 5, 10], index=1)
+with mc_col3:
+    st.write("")
+    run_mc = st.button("Run Monte Carlo Sweep", type="primary", width="stretch")
+
+if run_mc or "mc_df" in st.session_state:
+    if run_mc:
+        with st.spinner("Running multi-seed distance sweep..."):
+            st.session_state["mc_df"] = cached_monte_carlo(
+                float(mc_congestion), bool(failover_enabled), int(mc_trials)
+            )
+    mc_df = st.session_state["mc_df"]
+
+    c_left, c_right = st.columns(2)
+
+    fig_safe = go.Figure()
+    for mode, color in [("5G URLLC Slice (ON)", "#10b981"), ("Standard 5G (OFF)", "#ef4444")]:
+        sub = mc_df[mc_df["mode"] == mode]
+        fig_safe.add_trace(
+            go.Scatter(
+                x=sub["distance_km"],
+                y=sub["mean_safe_pct"],
+                mode="lines+markers",
+                name=mode,
+                line=dict(color=color, width=2.5),
+            )
+        )
+    fig_safe.update_layout(
+        title="Safe Operating Envelope (%) vs. Distance",
+        paper_bgcolor="#0b1222",
+        plot_bgcolor="#070b14",
+        font=dict(color="#cbd5e1", size=11),
+        xaxis_title="Distance (km)",
+        yaxis_title="Safe Envelope (%)",
+        yaxis_range=[0, 105],
+        height=360,
+        margin=dict(l=45, r=20, t=45, b=40),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+    )
+    fig_safe.update_xaxes(gridcolor="#1e293b")
+    fig_safe.update_yaxes(gridcolor="#1e293b")
+    c_left.plotly_chart(fig_safe, width="stretch", theme=None)
+
+    fig_rtt = go.Figure()
+    for mode, color in [("5G URLLC Slice (ON)", "#38bdf8"), ("Standard 5G (OFF)", "#f59e0b")]:
+        sub = mc_df[mc_df["mode"] == mode]
+        fig_rtt.add_trace(
+            go.Scatter(
+                x=sub["distance_km"],
+                y=sub["mean_rtt_ms"],
+                mode="lines+markers",
+                name=mode,
+                line=dict(color=color, width=2.5),
+            )
+        )
+    fig_rtt.add_hline(y=thresholds.safe_rtt_ms, line_dash="dash", line_color="#f59e0b")
+    fig_rtt.add_hline(y=thresholds.halt_rtt_ms, line_dash="dash", line_color="#ef4444")
+    fig_rtt.update_layout(
+        title="Mean Control RTT (ms) vs. Distance",
+        paper_bgcolor="#0b1222",
+        plot_bgcolor="#070b14",
+        font=dict(color="#cbd5e1", size=11),
+        xaxis_title="Distance (km)",
+        yaxis_title="Mean RTT (ms)",
+        height=360,
+        margin=dict(l=45, r=20, t=45, b=40),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+    )
+    fig_rtt.update_xaxes(gridcolor="#1e293b")
+    fig_rtt.update_yaxes(gridcolor="#1e293b")
+    c_right.plotly_chart(fig_rtt, width="stretch", theme=None)
