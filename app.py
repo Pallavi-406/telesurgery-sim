@@ -411,16 +411,16 @@ if run_mc or "mc_df" in st.session_state:
             )
         )
     fig_safe.update_layout(
-        title="Safe Operating Envelope (%) vs. Distance",
+        title=dict(text="Safe Operating Envelope (%) vs. Distance", y=0.96, x=0.5, xanchor="center"),
         paper_bgcolor="#0b1222",
         plot_bgcolor="#070b14",
         font=dict(color="#cbd5e1", size=11),
         xaxis_title="Distance (km)",
         yaxis_title="Safe Envelope (%)",
         yaxis_range=[0, 105],
-        height=360,
-        margin=dict(l=45, r=20, t=45, b=40),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        height=380,
+        margin=dict(l=45, r=20, t=80, b=45),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5),
     )
     fig_safe.update_xaxes(gridcolor="#1e293b")
     fig_safe.update_yaxes(gridcolor="#1e293b")
@@ -441,15 +441,15 @@ if run_mc or "mc_df" in st.session_state:
     fig_rtt.add_hline(y=thresholds.safe_rtt_ms, line_dash="dash", line_color="#f59e0b")
     fig_rtt.add_hline(y=thresholds.halt_rtt_ms, line_dash="dash", line_color="#ef4444")
     fig_rtt.update_layout(
-        title="Mean Control RTT (ms) vs. Distance",
+        title=dict(text="Mean Control RTT (ms) vs. Distance", y=0.96, x=0.5, xanchor="center"),
         paper_bgcolor="#0b1222",
         plot_bgcolor="#070b14",
         font=dict(color="#cbd5e1", size=11),
         xaxis_title="Distance (km)",
         yaxis_title="Mean RTT (ms)",
-        height=360,
-        margin=dict(l=45, r=20, t=45, b=40),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        height=380,
+        margin=dict(l=45, r=20, t=80, b=45),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5),
     )
     fig_rtt.update_xaxes(gridcolor="#1e293b")
     fig_rtt.update_yaxes(gridcolor="#1e293b")
